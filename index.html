@@ -551,7 +551,7 @@
           <!-- SUB-TAB 2: LUCKY DRAW -->
           <div id="admin-luckydraw-sub" class="admin-subpage">
             <div class="page-header">
-              <h1>วงล้อหมุนสุ่มรับรางวัลนำโชค (5 รางวัล)</h1>
+              <h1>วงล้อหมุนสุ่มรับรางวัลนำโชค (<span id="lucky-total-prizes-header">5</span> รางวัล)</h1>
               <p class="subtitle">สุ่มรายชื่อผู้ที่สามารถปฏิบัติตามคำปฏิญาณตน "ทำได้สำเร็จ" เพื่อลุ้นรางวัลขอบคุณโครงการ</p>
             </div>
 
@@ -591,12 +591,12 @@
                   <div style="font-size: 0.8rem; color: var(--gray-text); margin-top: 4px;">คน ที่ทำแบบประเมินผ่านเกณฑ์โครงการสำเร็จ</div>
                 </div>
 
-                <!-- 5 Prizes Setup & Winners List -->
+                <!-- Dynamic Prizes Setup & Winners List -->
                 <div class="card mt-3">
-                  <div class="flex justify-between align-center" style="border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 12px;">
-                    <h3 style="margin: 0; font-size: 1rem;">🎁 รายการของรางวัล & ผู้โชคดี (5 รางวัล)</h3>
+                  <div class="flex justify-between align-center" style="border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+                    <h3 style="margin: 0; font-size: 1rem;">🎁 รายการของรางวัล & ผู้โชคดี (<span id="lucky-total-prizes-card">5</span> รางวัล)</h3>
                     <div style="display: flex; gap: 6px;">
-                      <button type="button" id="btn-toggle-edit-prizes" class="btn btn-primary btn-sm" style="font-size: 0.75rem; padding: 4px 8px;">✏️ แก้ไขชื่อรางวัล</button>
+                      <button type="button" id="btn-toggle-edit-prizes" class="btn btn-primary btn-sm" style="font-size: 0.75rem; padding: 4px 8px;">✏️ แก้ไขจำนวน/ชื่อรางวัล</button>
                       <button type="button" id="btn-reset-winners" class="btn btn-danger btn-sm" style="font-size: 0.75rem; padding: 4px 8px;">ล้างผลรางวัล</button>
                     </div>
                   </div>
@@ -607,84 +607,41 @@
                     <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem;">
                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                         <input type="radio" name="draw-sequence" value="asc" checked>
-                        <span><strong>รางวัลที่ 1 ➔ 5</strong> (ทุกคนได้ลุ้นรางวัลใหญ่พร้อมกันในรอบแรก 🎉)</span>
+                        <span><strong>รางวัลที่ 1 ➔ <span id="seq-asc-max">5</span></strong> (ทุกคนได้ลุ้นรางวัลใหญ่พร้อมกันในรอบแรก 🎉)</span>
                       </label>
                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                         <input type="radio" name="draw-sequence" value="desc">
-                        <span><strong>รางวัลที่ 5 ➔ 1</strong> (เริ่มจากรางวัลเล็ก ลุ้นรางวัลใหญ่รอบสุดท้าย 🏆)</span>
+                        <span><strong>รางวัลที่ <span id="seq-desc-max">5</span> ➔ 1</strong> (เริ่มจากรางวัลเล็ก ลุ้นรางวัลใหญ่รอบสุดท้าย 🏆)</span>
                       </label>
                     </div>
                   </div>
 
-                  <!-- Editable 5 Prizes Input Box (Accordion/Toggle) -->
+                  <!-- Editable Dynamic Prizes Box (Accordion/Toggle) -->
                   <div id="prize-edit-box" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
-                    <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; color: var(--text-main);">
-                      ระบุชื่อของรางวัลทั้ง 5 รายการ (พิมพ์แก้ไขแล้วกดบันทึกได้ทันทีค่ะ):
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 8px;">
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="min-width: 75px; font-weight: 600; font-size: 0.85rem; color: #b45309;">รางวัลที่ 1:</span>
-                        <input type="text" id="prize-input-1" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px;" placeholder="ระบุของรางวัลที่ 1">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+                      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-main);">
+                        ตั้งค่าจำนวนและชื่อของรางวัล:
                       </div>
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="min-width: 75px; font-weight: 600; font-size: 0.85rem; color: #b45309;">รางวัลที่ 2:</span>
-                        <input type="text" id="prize-input-2" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px;" placeholder="ระบุของรางวัลที่ 2">
-                      </div>
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="min-width: 75px; font-weight: 600; font-size: 0.85rem; color: #b45309;">รางวัลที่ 3:</span>
-                        <input type="text" id="prize-input-3" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px;" placeholder="ระบุของรางวัลที่ 3">
-                      </div>
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="min-width: 75px; font-weight: 600; font-size: 0.85rem; color: #b45309;">รางวัลที่ 4:</span>
-                        <input type="text" id="prize-input-4" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px;" placeholder="ระบุของรางวัลที่ 4">
-                      </div>
-                      <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="min-width: 75px; font-weight: 600; font-size: 0.85rem; color: #b45309;">รางวัลที่ 5:</span>
-                        <input type="text" id="prize-input-5" class="form-control" style="flex: 1; padding: 6px 10px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px;" placeholder="ระบุของรางวัลที่ 5">
+                      <div style="display: flex; align-items: center; gap: 6px;">
+                        <label for="prize-count-input" style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">จำนวน:</label>
+                        <input type="number" id="prize-count-input" min="1" max="50" value="5" style="width: 64px; padding: 4px 8px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px; text-align: center;">
+                        <button type="button" id="btn-apply-prize-count" class="btn btn-warning btn-sm" style="font-size: 0.75rem; padding: 4px 10px;">ปรับจำนวน</button>
                       </div>
                     </div>
-                    <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px;">
-                      <button type="button" id="btn-save-prizes" class="btn btn-emerald btn-sm font-bold">💾 บันทึกชื่อรางวัล</button>
+
+                    <div id="prize-inputs-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding-right: 4px;">
+                      <!-- Dynamically populated prize inputs -->
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+                      <button type="button" id="btn-add-prize" class="btn btn-primary btn-sm" style="font-size: 0.8rem;">➕ เพิ่มรางวัล</button>
+                      <button type="button" id="btn-save-prizes" class="btn btn-emerald btn-sm font-bold">💾 บันทึกรายการรางวัล</button>
                     </div>
                   </div>
 
-                  <!-- 5 Winners Slots List -->
-                  <div class="winners-list-slots">
-                    <div class="winner-slot-card" data-slot="1">
-                      <div class="slot-num bg-gold">1</div>
-                      <div class="slot-details">
-                        <div class="slot-reward-badge" style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ 1</div>
-                        <div class="slot-status">ว่าง - รอการสุ่มจับรางวัล...</div>
-                      </div>
-                    </div>
-                    <div class="winner-slot-card" data-slot="2">
-                      <div class="slot-num bg-gold">2</div>
-                      <div class="slot-details">
-                        <div class="slot-reward-badge" style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ 2</div>
-                        <div class="slot-status">ว่าง - รอการสุ่มจับรางวัล...</div>
-                      </div>
-                    </div>
-                    <div class="winner-slot-card" data-slot="3">
-                      <div class="slot-num bg-gold">3</div>
-                      <div class="slot-details">
-                        <div class="slot-reward-badge" style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ 3</div>
-                        <div class="slot-status">ว่าง - รอการสุ่มจับรางวัล...</div>
-                      </div>
-                    </div>
-                    <div class="winner-slot-card" data-slot="4">
-                      <div class="slot-num bg-gold">4</div>
-                      <div class="slot-details">
-                        <div class="slot-reward-badge" style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ 4</div>
-                        <div class="slot-status">ว่าง - รอการสุ่มจับรางวัล...</div>
-                      </div>
-                    </div>
-                    <div class="winner-slot-card" data-slot="5">
-                      <div class="slot-num bg-gold">5</div>
-                      <div class="slot-details">
-                        <div class="slot-reward-badge" style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ 5</div>
-                        <div class="slot-status">ว่าง - รอการสุ่มจับรางวัล...</div>
-                      </div>
-                    </div>
+                  <!-- Dynamic Winners Slots List -->
+                  <div id="winners-list-slots" class="winners-list-slots">
+                    <!-- Dynamically populated winner slots -->
                   </div>
                 </div>
               </div>
