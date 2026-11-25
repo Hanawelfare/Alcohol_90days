@@ -34,7 +34,7 @@ const STATE = {
   employees: [], // Master database
   registrations: [], // Registered participants
   surveys: [], // Survey submissions
-  winners: [], // Drawn winners (maximum 5)
+  winners: [], // Drawn winners
   charts: {}, // Active Chart.js instances
   adminAuthenticated: false,
   isSpinning: false,
@@ -127,8 +127,10 @@ function loadLuckyPrizes() {
   if (savedPrizes) {
     try {
       const parsed = JSON.parse(savedPrizes);
-      if (Array.isArray(parsed) && parsed.length === 5) {
-        STATE.project.prizes = parsed;
+      if (Array.isArray(parsed) && parsed.length >= 1) {
+        STATE.project.prizes = parsed.map((p, idx) =>
+          typeof p === "string" && p.trim() ? p.trim() : `ของรางวัลที่ ${idx + 1}`
+        );
       }
     } catch (e) {}
   }
@@ -281,7 +283,7 @@ function initAdminEvents() {
     const currentURL = window.location.href.split('?')[0]; // Strip query parameters
     const messageText = `🔔 ประชาสัมพันธ์: ขอเชิญร่วมตอบแบบประเมินผลโครงการ "ลด ละ เลิก 90 วัน ช่วงเข้าพรรษา"\n\n` +
       `เรียน พี่ๆ เพื่อนๆ พนักงานที่ลงทะเบียนเข้าร่วมโครงการทุกท่านค่ะ\n` +
-      `ขณะนี้โครงการเข้าพรรษาได้ดำเนินมาครบกำหนด 3 เดือนแล้ว รบกวนทุกท่านสละเวลาไม่เกิน 1 นาที เข้ามาระบุผลการปฏิญาณตนผ่านลิงก์ด้านล่างนี้ เพื่อเก็บข้อมูลและรับสิทธิ์ลุ้นรับของรางวัลขอบคุณโครงการ (จำนวน 5 รางวัล) ค่ะ 🎁\n\n` +
+      `ขณะนี้โครงการเข้าพรรษาได้ดำเนินมาครบกำหนด 3 เดือนแล้ว รบกวนทุกท่านสละเวลาไม่เกิน 1 นาที เข้ามาระบุผลการปฏิญาณตนผ่านลิงก์ด้านล่างนี้ เพื่อเก็บข้อมูลและรับสิทธิ์ลุ้นรับของรางวัลขอบคุณโครงการ (จำนวน ${STATE.project.prizes.length} รางวัล) ค่ะ 🎁\n\n` +
       `🔗 คลิกเพื่อทำแบบประเมินผล: ${currentURL}\n` +
       `📅 กำหนดส่งผลประเมิน: ภายในวันที่ 26 สิงหาคม 2569\n\n` +
       `*หมายเหตุ: เฉพาะผู้ที่ผ่านเกณฑ์ทำสำเร็จและร่วมตอบแบบสอบถามเท่านั้น ที่จะมีชื่อไปสุ่มรับของรางวัลใหญ่นะคะ! ขอขอบพระคุณในความร่วมมือค่ะ 🙏`;
@@ -1466,6 +1468,129 @@ function renderWheel() {
   }
 }
 
+// Helper to escape HTML special characters safely
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Minimum number of prizes required based on already-drawn winners
+function getMinRequiredPrizes() {
+  const maxClaimedNumber = STATE.winners.reduce((max, w) => {
+    const match = (w.WinnerNo || "").match(/รางวัลที่\s*(\d+)/);
+    const num = match ? parseInt(match[1], 10) : 0;
+    return num > max ? num : max;
+  }, 0);
+  return Math.max(1, STATE.winners.length, maxClaimedNumber);
+}
+
+// Keep draft prize list while editing
+let draftPrizes = [];
+
+function syncDraftFromInputs() {
+  const inputs = document.querySelectorAll("#prize-inputs-list .prize-edit-input");
+  if (inputs.length === 0) return;
+  draftPrizes = Array.from(inputs).map((el, idx) => el.value.trim() || `ของรางวัลที่ ${idx + 1}`);
+}
+
+function renderPrizeEditRows() {
+  const listEl = document.getElementById("prize-inputs-list");
+  const countInput = document.getElementById("prize-count-input");
+  if (!listEl) return;
+
+  if (countInput) countInput.value = draftPrizes.length;
+
+  listEl.innerHTML = "";
+  const minRequired = getMinRequiredPrizes();
+
+  draftPrizes.forEach((prizeText, index) => {
+    const num = index + 1;
+    const row = document.createElement("div");
+    row.style.cssText = "display: flex; align-items: center; gap: 8px;";
+
+    const label = document.createElement("span");
+    label.style.cssText = "min-width: 78px; font-weight: 600; font-size: 0.85rem; color: #b45309;";
+    label.textContent = `รางวัลที่ ${num}:`;
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "form-control prize-edit-input";
+    input.style.cssText = "flex: 1; padding: 6px 10px; font-size: 0.85rem; border: 1px solid var(--border-color); border-radius: 4px;";
+    input.placeholder = `ระบุของรางวัลที่ ${num}`;
+    input.value = prizeText;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "btn btn-danger btn-sm";
+    removeBtn.style.cssText = "padding: 4px 8px; font-size: 0.75rem; line-height: 1.2;";
+    removeBtn.title = "ลบของรางวัลรายการนี้";
+    removeBtn.textContent = "✕";
+
+    const canRemove = draftPrizes.length > Math.max(1, minRequired);
+    removeBtn.disabled = !canRemove;
+    if (!canRemove) {
+      removeBtn.style.opacity = "0.4";
+      removeBtn.style.cursor = "not-allowed";
+    }
+    removeBtn.addEventListener("click", () => {
+      syncDraftFromInputs();
+      const currentMin = getMinRequiredPrizes();
+      if (draftPrizes.length - 1 < currentMin) {
+        alert(`ไม่สามารถลดจำนวนรางวัลต่ำกว่า ${currentMin} รางวัลได้ เนื่องจากมีผู้ได้รับรางวัลไปแล้ว กรุณากด "ล้างผลรางวัล" ก่อนนะคะ`);
+        return;
+      }
+      draftPrizes.splice(index, 1);
+      renderPrizeEditRows();
+    });
+
+    row.appendChild(label);
+    row.appendChild(input);
+    row.appendChild(removeBtn);
+    listEl.appendChild(row);
+  });
+}
+
+function resizeDraftPrizes(targetCount) {
+  syncDraftFromInputs();
+  const parsedCount = parseInt(targetCount, 10);
+  if (isNaN(parsedCount) || parsedCount < 1 || parsedCount > 50) {
+    alert("กรุณาระบุจำนวนรางวัลตั้งแต่ 1 ถึง 50 รางวัลค่ะ");
+    const countInput = document.getElementById("prize-count-input");
+    if (countInput) countInput.value = draftPrizes.length;
+    return;
+  }
+
+  const minRequired = getMinRequiredPrizes();
+  if (parsedCount < minRequired && STATE.winners.length > 0) {
+    alert(`ไม่สามารถลดจำนวนรางวัลต่ำกว่า ${minRequired} รางวัลได้ เนื่องจากมีการสุ่มผู้โชคดีไปแล้ว กรุณากด "ล้างผลรางวัล" ก่อนหากต้องการลดจำนวนรางวัลค่ะ`);
+    const countInput = document.getElementById("prize-count-input");
+    if (countInput) countInput.value = draftPrizes.length;
+    return;
+  }
+
+  while (draftPrizes.length < parsedCount) {
+    const nextNum = draftPrizes.length + 1;
+    draftPrizes.push(`ของรางวัลที่ ${nextNum}`);
+  }
+  if (draftPrizes.length > parsedCount) {
+    draftPrizes = draftPrizes.slice(0, parsedCount);
+  }
+  renderPrizeEditRows();
+}
+
+function updateLineTemplatePrizeCount() {
+  const templateTextarea = document.getElementById("admin-line-template");
+  if (!templateTextarea) return;
+  templateTextarea.value = templateTextarea.value.replace(
+    /\(จำนวน\s*\d+\s*รางวัล\)/,
+    `(จำนวน ${STATE.project.prizes.length} รางวัล)`
+  );
+}
+
 // Lucky Draw Spin Control
 function initLuckyDrawSpin() {
   document.getElementById("btn-spin-wheel").addEventListener("click", spinWheel);
@@ -1477,8 +1602,34 @@ function initLuckyDrawSpin() {
     toggleEditBtn.addEventListener("click", () => {
       const box = document.getElementById("prize-edit-box");
       const isHidden = box.style.display === "none" || !box.style.display;
+      if (isHidden) {
+        draftPrizes = [...STATE.project.prizes];
+        renderPrizeEditRows();
+      }
       box.style.display = isHidden ? "block" : "none";
-      toggleEditBtn.innerText = isHidden ? "❌ ปิดการแก้ไข" : "✏️ แก้ไขชื่อรางวัล";
+      toggleEditBtn.innerText = isHidden ? "❌ ปิดการแก้ไข" : "✏️ แก้ไขจำนวน/ชื่อรางวัล";
+    });
+  }
+
+  // Apply explicit prize count
+  const applyCountBtn = document.getElementById("btn-apply-prize-count");
+  const countInput = document.getElementById("prize-count-input");
+  if (applyCountBtn && countInput) {
+    applyCountBtn.addEventListener("click", () => resizeDraftPrizes(countInput.value));
+    countInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        resizeDraftPrizes(countInput.value);
+      }
+    });
+  }
+
+  // Add one prize row
+  const addPrizeBtn = document.getElementById("btn-add-prize");
+  if (addPrizeBtn) {
+    addPrizeBtn.addEventListener("click", () => {
+      syncDraftFromInputs();
+      resizeDraftPrizes(draftPrizes.length + 1);
     });
   }
 
@@ -1486,16 +1637,23 @@ function initLuckyDrawSpin() {
   const savePrizesBtn = document.getElementById("btn-save-prizes");
   if (savePrizesBtn) {
     savePrizesBtn.addEventListener("click", () => {
-      for (let i = 1; i <= 5; i++) {
-        const inputEl = document.getElementById(`prize-input-${i}`);
-        if (inputEl && inputEl.value.trim()) {
-          STATE.project.prizes[i - 1] = inputEl.value.trim();
-        }
+      syncDraftFromInputs();
+      if (draftPrizes.length < 1) {
+        alert("ต้องมีของรางวัลอย่างน้อย 1 รายการค่ะ");
+        return;
       }
+      const minRequired = getMinRequiredPrizes();
+      if (draftPrizes.length < minRequired && STATE.winners.length > 0) {
+        alert(`ไม่สามารถบันทึกจำนวนรางวัลน้อยกว่า ${minRequired} รางวัลได้ เนื่องจากมีผู้ได้รับรางวัลไปแล้ว กรุณากด "ล้างผลรางวัล" ก่อนค่ะ`);
+        return;
+      }
+
+      STATE.project.prizes = [...draftPrizes];
       localStorage.setItem("lent_lucky_prizes", JSON.stringify(STATE.project.prizes));
-      alert("บันทึกรายการของรางวัลทั้ง 5 รายการเรียบร้อยแล้วค่ะ!");
+      updateLineTemplatePrizeCount();
+      alert(`บันทึกรายการของรางวัลทั้งหมด ${STATE.project.prizes.length} รางวัลเรียบร้อยแล้วค่ะ!`);
       document.getElementById("prize-edit-box").style.display = "none";
-      document.getElementById("btn-toggle-edit-prizes").innerText = "✏️ แก้ไขชื่อรางวัล";
+      document.getElementById("btn-toggle-edit-prizes").innerText = "✏️ แก้ไขจำนวน/ชื่อรางวัล";
       updateLuckyDrawUI();
     });
   }
@@ -1513,42 +1671,44 @@ function initLuckyDrawSpin() {
 
 // Get information about current prize to draw based on sequence and already-drawn winners
 function getCurrentPrizeInfo() {
+  const totalPrizes = Math.max(1, STATE.project.prizes.length);
   const claimedPrizeNumbers = STATE.winners.map(w => {
     const match = (w.WinnerNo || "").match(/รางวัลที่\s*(\d+)/);
     return match ? parseInt(match[1], 10) : null;
-  }).filter(Boolean);
+  }).filter(n => n !== null && n >= 1 && n <= totalPrizes);
 
-  const totalPrizes = 5;
-  const isComplete = claimedPrizeNumbers.length >= totalPrizes;
+  const isComplete = STATE.winners.length >= totalPrizes || claimedPrizeNumbers.length >= totalPrizes;
   
   if (isComplete) {
     return {
       isComplete: true,
       roundNumber: totalPrizes,
+      totalPrizes: totalPrizes,
       prizeNumber: null,
-      prizeLabel: "ครบกำหนด 5 รางวัลแล้ว",
-      prizeName: "สุ่มจับรางวัลครบทั้ง 5 รางวัลเรียบร้อยแล้วค่ะ"
+      prizeLabel: `ครบกำหนด ${totalPrizes} รางวัลแล้ว`,
+      prizeName: `สุ่มจับรางวัลครบทั้ง ${totalPrizes} รางวัลเรียบร้อยแล้วค่ะ`
     };
   }
 
   // Desired order sequence
-  let sequenceList = [1, 2, 3, 4, 5]; // "asc": 1 -> 5
+  const sequenceList = Array.from({ length: totalPrizes }, (_, i) => i + 1);
   if (STATE.project.drawSequence === "desc") {
-    sequenceList = [5, 4, 3, 2, 1]; // "desc": 5 -> 1
+    sequenceList.reverse();
   }
 
   // Find the first prizeNumber in the sequence that has NOT been claimed yet
   let nextPrizeNumber = sequenceList.find(num => !claimedPrizeNumbers.includes(num));
   if (!nextPrizeNumber) nextPrizeNumber = sequenceList[0];
 
-  const roundNumber = claimedPrizeNumbers.length + 1;
+  const roundNumber = Math.max(claimedPrizeNumbers.length, STATE.winners.length) + 1;
   const prizeIndex = nextPrizeNumber - 1; // 0-based
   const prizeLabel = `รางวัลที่ ${nextPrizeNumber}`;
-  const prizeName = STATE.project.prizes[prizeIndex] || `รางวัลที่ ${nextPrizeNumber}`;
+  const prizeName = STATE.project.prizes[prizeIndex] || `ของรางวัลที่ ${nextPrizeNumber}`;
 
   return {
     isComplete: false,
     roundNumber: roundNumber,
+    totalPrizes: totalPrizes,
     prizeNumber: nextPrizeNumber,
     prizeIndex: prizeIndex,
     prizeLabel: prizeLabel,
@@ -1558,11 +1718,22 @@ function getCurrentPrizeInfo() {
 
 // Update Lucky Draw UI banners, active slot, and button labels
 function updateLuckyDrawUI() {
+  const totalPrizes = Math.max(1, STATE.project.prizes.length);
   const info = getCurrentPrizeInfo();
   const roundBadge = document.getElementById("current-round-badge");
   const orderBadge = document.getElementById("current-order-badge");
   const prizeDisplay = document.getElementById("current-draw-prize-display");
   const spinBtn = document.getElementById("btn-spin-wheel");
+
+  // Update dynamic total prize counts in headers and labels
+  const headerCountEl = document.getElementById("lucky-total-prizes-header");
+  const cardCountEl = document.getElementById("lucky-total-prizes-card");
+  const seqAscMaxEl = document.getElementById("seq-asc-max");
+  const seqDescMaxEl = document.getElementById("seq-desc-max");
+  if (headerCountEl) headerCountEl.innerText = totalPrizes;
+  if (cardCountEl) cardCountEl.innerText = totalPrizes;
+  if (seqAscMaxEl) seqAscMaxEl.innerText = totalPrizes;
+  if (seqDescMaxEl) seqDescMaxEl.innerText = totalPrizes;
 
   // Sync radio buttons
   const radios = document.getElementsByName("draw-sequence");
@@ -1572,20 +1743,20 @@ function updateLuckyDrawUI() {
 
   if (orderBadge) {
     orderBadge.innerText = STATE.project.drawSequence === "asc"
-      ? "สุ่มจากรางวัลที่ 1 ➔ 5"
-      : "สุ่มจากรางวัลที่ 5 ➔ 1";
+      ? `สุ่มจากรางวัลที่ 1 ➔ ${totalPrizes}`
+      : `สุ่มจากรางวัลที่ ${totalPrizes} ➔ 1`;
   }
 
   if (info.isComplete) {
     if (roundBadge) {
       roundBadge.className = "badge badge-success font-bold";
-      roundBadge.innerText = "🎉 สุ่มครบ 5/5 รางวัลแล้ว";
+      roundBadge.innerText = `🎉 สุ่มครบ ${totalPrizes}/${totalPrizes} รางวัลแล้ว`;
     }
     if (prizeDisplay) {
-      prizeDisplay.innerHTML = `<span style="color: var(--success-dark);">🏆 ขอแสดงความยินดีกับผู้โชคดีทั้ง 5 ท่านค่ะ!</span>`;
+      prizeDisplay.innerHTML = `<span style="color: var(--success-dark);">🏆 ขอแสดงความยินดีกับผู้โชคดีทั้ง ${totalPrizes} ท่านค่ะ!</span>`;
     }
     if (spinBtn) {
-      spinBtn.innerText = "🏆 สุ่มจับรางวัลครบทั้ง 5 รางวัลแล้ว";
+      spinBtn.innerText = `🏆 สุ่มจับรางวัลครบทั้ง ${totalPrizes} รางวัลแล้ว`;
       spinBtn.disabled = true;
       spinBtn.style.opacity = "0.7";
       spinBtn.style.cursor = "not-allowed";
@@ -1593,7 +1764,7 @@ function updateLuckyDrawUI() {
   } else {
     if (roundBadge) {
       roundBadge.className = "badge badge-gold font-bold";
-      roundBadge.innerText = `🎯 รอบสุ่มที่ ${info.roundNumber} จาก 5`;
+      roundBadge.innerText = `🎯 รอบสุ่มที่ ${info.roundNumber} จาก ${totalPrizes}`;
     }
     if (prizeDisplay) {
       prizeDisplay.innerText = `${info.prizeLabel}: ${info.prizeName}`;
@@ -1603,14 +1774,6 @@ function updateLuckyDrawUI() {
       spinBtn.style.opacity = "1";
       spinBtn.style.cursor = "pointer";
       spinBtn.innerText = `🎯 หมุนวงล้อสุ่ม [${info.prizeLabel}]`;
-    }
-  }
-
-  // Populate input fields in the edit box
-  for (let i = 1; i <= 5; i++) {
-    const input = document.getElementById(`prize-input-${i}`);
-    if (input && STATE.project.prizes[i - 1]) {
-      input.value = STATE.project.prizes[i - 1];
     }
   }
 
@@ -1626,9 +1789,10 @@ function spinWheel() {
     return;
   }
 
-  // Cap winners list to 5
-  if (STATE.winners.length >= 5) {
-    alert("จับสลากครบกำหนด 5 รางวัลโครงการเรียบร้อยแล้วค่ะ! หากต้องการหมุนใหม่กรุณากด 'ล้างผลรางวัล'");
+  // Cap winners list to configured prize count
+  const totalPrizes = Math.max(1, STATE.project.prizes.length);
+  if (STATE.winners.length >= totalPrizes) {
+    alert(`จับสลากครบกำหนด ${totalPrizes} รางวัลโครงการเรียบร้อยแล้วค่ะ! หากต้องการหมุนใหม่กรุณากด 'ล้างผลรางวัล'`);
     return;
   }
 
@@ -1742,45 +1906,58 @@ function announceWinnerDialog(winner, prizeOrder, rewardName) {
   alert(`🎉 ขอแสดงความยินดีกับผู้โชคดี!\n\n${prizeOrder}\nของรางวัล: ${rewardName}\n\nรหัสพนักงาน: ${winner.EmployeeID}\nคุณ: ${winner.FirstName} ${winner.LastName}\nแผนก: ${winner.Department}\n\nระบบบันทึกผลลงชีตเรียบร้อยแล้วค่ะ!`);
 }
 
-// Render winners cards list
+// Render winners cards list dynamically for all configured prizes
 function renderWinnersList() {
-  const currentPrizeInfo = getCurrentPrizeInfo();
+  const container = document.getElementById("winners-list-slots");
+  if (!container) return;
 
-  for (let i = 1; i <= 5; i++) {
-    const slot = document.querySelector(`.winner-slot-card[data-slot="${i}"]`);
-    if (!slot) continue;
-    
-    const configuredPrize = STATE.project.prizes[i - 1] || `รางวัลที่ ${i}`;
-    
+  const currentPrizeInfo = getCurrentPrizeInfo();
+  const totalPrizes = Math.max(1, STATE.project.prizes.length);
+  const hasTaggedWinners = STATE.winners.some(w => w.WinnerNo && w.WinnerNo.includes("รางวัลที่"));
+
+  container.innerHTML = "";
+
+  for (let i = 1; i <= totalPrizes; i++) {
+    const configuredPrize = STATE.project.prizes[i - 1] || `ของรางวัลที่ ${i}`;
+
     // Find winner for prize i
     const winner = STATE.winners.find(w => {
       const match = (w.WinnerNo || "").match(/รางวัลที่\s*(\d+)/);
       return match && parseInt(match[1], 10) === i;
-    }) || (STATE.winners.length >= i && !STATE.winners.some(w => w.WinnerNo && w.WinnerNo.includes("รางวัลที่")) ? STATE.winners[i - 1] : null);
-    
+    }) || (!hasTaggedWinners && STATE.winners.length >= i ? STATE.winners[i - 1] : null);
+
+    const slot = document.createElement("div");
+    slot.setAttribute("data-slot", String(i));
+
     if (winner) {
       slot.className = "winner-slot-card filled";
-      slot.querySelector(".slot-details").innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-          <span style="font-weight: 700; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ ${i}: ${winner.Reward || configuredPrize}</span>
-          <span class="badge badge-success" style="font-size: 0.7rem; padding: 2px 6px;">✅ สุ่มสำเร็จแล้ว</span>
+      slot.innerHTML = `
+        <div class="slot-num">${i}</div>
+        <div class="slot-details">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; gap: 6px;">
+            <span style="font-weight: 700; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ ${i}: ${escapeHtml(winner.Reward || configuredPrize)}</span>
+            <span class="badge badge-success" style="font-size: 0.7rem; padding: 2px 6px; white-space: nowrap;">✅ สุ่มสำเร็จแล้ว</span>
+          </div>
+          <div class="slot-winner-title">คุณ ${escapeHtml(winner.FirstName)} ${escapeHtml(winner.LastName)} (${escapeHtml(winner.EmployeeID)})</div>
+          <div class="slot-winner-meta">แผนก: ${escapeHtml(winner.Department)} | เป้าหมาย: ${escapeHtml(winner.Goal)} ${escapeHtml(winner.Target)}</div>
         </div>
-        <div class="slot-winner-title">คุณ ${winner.FirstName} ${winner.LastName} (${winner.EmployeeID})</div>
-        <div class="slot-winner-meta">แผนก: ${winner.Department} | เป้าหมาย: ${winner.Goal} ${winner.Target}</div>
       `;
     } else {
-      // Unclaimed slot
       const isCurrentTarget = !currentPrizeInfo.isComplete && currentPrizeInfo.prizeNumber === i;
       slot.className = `winner-slot-card ${isCurrentTarget ? 'active-target' : ''}`;
-      
-      slot.querySelector(".slot-details").innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-          <span style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ ${i}: ${configuredPrize}</span>
-          ${isCurrentTarget ? '<span class="badge badge-warning" style="font-size: 0.7rem; padding: 2px 6px; font-weight: bold; background: #fef08a; color: #854d0e;">🎯 กำลังสุ่มรอบนี้!</span>' : '<span style="font-size: 0.75rem; color: var(--text-muted);">⏳ รอรอบสุ่ม</span>'}
+      slot.innerHTML = `
+        <div class="slot-num">${i}</div>
+        <div class="slot-details">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; gap: 6px;">
+            <span style="font-weight: 600; color: #b45309; font-size: 0.85rem;">🎁 รางวัลที่ ${i}: ${escapeHtml(configuredPrize)}</span>
+            ${isCurrentTarget ? '<span class="badge badge-warning" style="font-size: 0.7rem; padding: 2px 6px; font-weight: bold; background: #fef08a; color: #854d0e; white-space: nowrap;">🎯 กำลังสุ่มรอบนี้!</span>' : '<span style="font-size: 0.75rem; color: var(--text-muted); white-space: nowrap;">⏳ รอรอบสุ่ม</span>'}
+          </div>
+          <div class="slot-status">${isCurrentTarget ? '👉 กดปุ่ม "หมุนวงล้อสุ่มจับรางวัล" ด้านซ้ายเพื่อลุ้นผู้โชคดี' : 'ว่าง - รอการสุ่มจับรางวัล...'}</div>
         </div>
-        <div class="slot-status">${isCurrentTarget ? '👉 กดปุ่ม "หมุนวงล้อสุ่มจับรางวัล" ด้านซ้ายเพื่อลุ้นผู้โชคดี' : 'ว่าง - รอการสุ่มจับรางวัล...'}</div>
       `;
     }
+
+    container.appendChild(slot);
   }
 }
 
