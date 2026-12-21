@@ -589,6 +589,7 @@
                   <div style="font-size: 0.9rem; color: var(--gray-text); font-weight: 500;">จำนวนผู้มีสิทธิ์ลุ้นรางวัล ("ทำได้สำเร็จ" และไม่ซ้ำเดิม)</div>
                   <div id="lucky-eligible-count" class="metric-value color-emerald">0</div>
                   <div style="font-size: 0.8rem; color: var(--gray-text); margin-top: 4px;">คน ที่ทำแบบประเมินผ่านเกณฑ์โครงการสำเร็จ</div>
+                  <div id="lucky-dept-summary" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;"></div>
                 </div>
 
                 <!-- Dynamic Prizes Setup & Winners List -->
@@ -602,7 +603,7 @@
                   </div>
 
                   <!-- Draw Sequence Radio Selector -->
-                  <div style="background: rgba(0,0,0,0.02); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-bottom: 14px;">
+                  <div style="background: rgba(0,0,0,0.02); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-bottom: 12px;">
                     <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text-main);">🔄 เลือกลำดับการสุ่มจับรางวัล:</div>
                     <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem;">
                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
@@ -612,6 +613,21 @@
                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                         <input type="radio" name="draw-sequence" value="desc">
                         <span><strong>รางวัลที่ <span id="seq-desc-max">5</span> ➔ 1</strong> (เริ่มจากรางวัลเล็ก ลุ้นรางวัลใหญ่รอบสุดท้าย 🏆)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- Draw Mode (Department Balancing) Selector -->
+                  <div style="background: rgba(16, 185, 129, 0.05); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(16, 185, 129, 0.3); margin-bottom: 14px;">
+                    <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text-main);">⚖️ รูปแบบการกระจายรางวัลตามแผนก:</div>
+                    <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem;">
+                      <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer;">
+                        <input type="radio" name="draw-mode" value="balanced" checked style="margin-top: 3px;">
+                        <span><strong>เฉลี่ยให้เท่ากันทุกแผนก (แนะนำ)</strong> — แผนกที่ได้รางวัลน้อยกว่าจะได้สิทธิ์สุ่มก่อน ไม่ซ้ำแผนกเดิมจนกว่าจะเฉลี่ยครบ</span>
+                      </label>
+                      <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer;">
+                        <input type="radio" name="draw-mode" value="uniform" style="margin-top: 3px;">
+                        <span><strong>สุ่มอิสระรายบุคคล</strong> — ทุกคนมีโอกาสเท่ากันตามสัดส่วนจำนวนคนในวงล้อ</span>
                       </label>
                     </div>
                   </div>
