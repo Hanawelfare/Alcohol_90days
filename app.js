@@ -25,7 +25,8 @@ const STATE = {
       "รางวัลที่ 4: หม้อทอดไร้น้ำมัน",
       "รางวัลที่ 5: กาต้มน้ำไฟฟ้าสแตนเลส"
     ],
-    drawSequence: "asc" // "asc" (1 -> 5) or "desc" (5 -> 1)
+    drawSequence: "asc", // "asc" (1 -> N) or "desc" (N -> 1)
+    drawMode: "balanced" // "balanced" (equalize across departments) or "uniform" (per-person uniform)
   },
   config: {
     SurveyOpen: "false", // Central lock controlled by Google Sheets Config sheet
@@ -138,6 +139,11 @@ function loadLuckyPrizes() {
   const savedSeq = localStorage.getItem("lent_lucky_draw_seq");
   if (savedSeq === "asc" || savedSeq === "desc") {
     STATE.project.drawSequence = savedSeq;
+  }
+
+  const savedDrawMode = localStorage.getItem("lent_lucky_draw_mode");
+  if (savedDrawMode === "balanced" || savedDrawMode === "uniform") {
+    STATE.project.drawMode = savedDrawMode;
   }
 }
 
@@ -1386,6 +1392,95 @@ function updateEligibleList() {
   }
   
   document.getElementById("lucky-eligible-count").innerText = STATE.eligibleForDraw.length;
+  renderDepartmentSummary();
+}
+
+// Resolve normalized department name from a participant or winner record
+function getNormalizedDepartment(record) {
+  let dept = record && record.Department ? String(record.Department).trim() : "";
+  if (!dept && record && record.EmployeeID) {
+    const empId = String(record.EmployeeID).trim();
+    const reg = STATE.registrations.find(r => String(r.EmployeeID).trim() === empId);
+    const emp = STATE.employees.find(e => String(e.EmployeeID).trim() === empId);
+    dept = (reg && reg.Department ? String(reg.Department).trim() : "") ||
+           (emp && emp.Department ? String(emp.Department).trim() : "");
+  }
+  return dept || "ไม่ระบุแผนก";
+}
+
+// Count prizes already won per department
+function getDepartmentWinCounts() {
+  const counts = {};
+  STATE.winners.forEach(w => {
+    const dept = getNormalizedDepartment(w);
+    counts[dept] = (counts[dept] || 0) + 1;
+  });
+  return counts;
+}
+
+// Group eligible participants by department
+function getEligibleDepartmentGroups(list) {
+  const groups = {};
+  list.forEach(person => {
+    const dept = getNormalizedDepartment(person);
+    if (!groups[dept]) groups[dept] = [];
+    groups[dept].push(person);
+  });
+  return groups;
+}
+
+// Pick winner index fairly across departments (prioritize departments with fewest wins)
+function selectBalancedWinnerIndex(list) {
+  if (list.length <= 1) return 0;
+
+  const groups = getEligibleDepartmentGroups(list);
+  const eligibleDepts = Object.keys(groups);
+  const winCounts = getDepartmentWinCounts();
+
+  const minWins = Math.min(...eligibleDepts.map(d => winCounts[d] || 0));
+  const priorityDepts = eligibleDepts.filter(d => (winCounts[d] || 0) === minWins);
+
+  // Pick one department uniformly from priorityDepts, then one person uniformly from that department
+  const chosenDept = priorityDepts[Math.floor(Math.random() * priorityDepts.length)];
+  const deptCandidates = groups[chosenDept];
+  const chosenPerson = deptCandidates[Math.floor(Math.random() * deptCandidates.length)];
+
+  const idx = list.indexOf(chosenPerson);
+  return idx >= 0 ? idx : Math.floor(Math.random() * list.length);
+}
+
+// Render department breakdown & win balance pills under eligible count
+function renderDepartmentSummary() {
+  const summaryEl = document.getElementById("lucky-dept-summary");
+  if (!summaryEl) return;
+
+  const groups = getEligibleDepartmentGroups(STATE.eligibleForDraw);
+  const winCounts = getDepartmentWinCounts();
+  const allDepts = Array.from(new Set([...Object.keys(groups), ...Object.keys(winCounts)])).sort();
+
+  if (allDepts.length === 0) {
+    summaryEl.innerHTML = "";
+    return;
+  }
+
+  const eligibleDepts = Object.keys(groups);
+  const minWins = eligibleDepts.length > 0
+    ? Math.min(...eligibleDepts.map(d => winCounts[d] || 0))
+    : 0;
+
+  summaryEl.innerHTML = allDepts.map(dept => {
+    const remaining = groups[dept] ? groups[dept].length : 0;
+    const wins = winCounts[dept] || 0;
+    const isPriority = STATE.project.drawMode === "balanced" && remaining > 0 && wins === minWins;
+    const bgColor = wins > 0 ? "#ecfdf5" : (isPriority ? "#fffbeb" : "#f1f5f9");
+    const borderColor = wins > 0 ? "#10b981" : (isPriority ? "#f59e0b" : "#cbd5e1");
+    const textColor = wins > 0 ? "#065f46" : "#475569";
+
+    return `<span style="font-size: 0.72rem; padding: 3px 8px; border-radius: 12px; background: ${bgColor}; border: 1px solid ${borderColor}; color: ${textColor}; font-weight: 500;">` +
+      `${escapeHtml(dept)}: เหลือ ${remaining} คน` +
+      (wins > 0 ? ` (ได้แล้ว ${wins})` : "") +
+      `</span>`;
+  }).join("");
 }
 
 /* ==========================================================================
@@ -1667,6 +1762,16 @@ function initLuckyDrawSpin() {
       updateLuckyDrawUI();
     });
   }
+
+  // Draw mode (department balancing) radio change listener
+  const modeRadios = document.getElementsByName("draw-mode");
+  for (let r of modeRadios) {
+    r.addEventListener("change", (e) => {
+      STATE.project.drawMode = e.target.value;
+      localStorage.setItem("lent_lucky_draw_mode", e.target.value);
+      renderDepartmentSummary();
+    });
+  }
 }
 
 // Get information about current prize to draw based on sequence and already-drawn winners
@@ -1741,6 +1846,12 @@ function updateLuckyDrawUI() {
     r.checked = (r.value === STATE.project.drawSequence);
   }
 
+  const modeRadios = document.getElementsByName("draw-mode");
+  for (let r of modeRadios) {
+    r.checked = (r.value === STATE.project.drawMode);
+  }
+  renderDepartmentSummary();
+
   if (orderBadge) {
     orderBadge.innerText = STATE.project.drawSequence === "asc"
       ? `สุ่มจากรางวัลที่ 1 ➔ ${totalPrizes}`
@@ -1802,8 +1913,10 @@ function spinWheel() {
   const spinCount = 5 + Math.floor(Math.random() * 5); // 5 to 10 full spins
   const segmentArc = (2 * Math.PI) / list.length;
   
-  // Pick random winner index
-  const winnerIndex = Math.floor(Math.random() * list.length);
+  // Pick random winner index (balanced across departments or uniform per person)
+  const winnerIndex = STATE.project.drawMode === "balanced"
+    ? selectBalancedWinnerIndex(list)
+    : Math.floor(Math.random() * list.length);
   
   // Calculate target angle to align selected segment under the pointer (at 12 o'clock / -Math.PI/2)
   const targetSegmentAngle = winnerIndex * segmentArc + (segmentArc / 2);
